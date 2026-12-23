@@ -4,6 +4,7 @@ from gridtrader.trader.object import Status
 from gridtrader.trader.utility import floor_to
 from gridtrader.trader.object import OrderData, TickData, TradeData, ContractData, AccountData
 from .template import CtaTemplate
+from gridtrader.trader.attention import AttentionGuard
 from gridtrader.trader.utility import GridPositionCalculator, extract_vt_symbol
 
 
@@ -36,12 +37,18 @@ class SpotGridStrategy(CtaTemplate):
     # the strategy will stop when the price break the upper/bottom price, if you set the close_position when stop True,
     # it will automatically close your position.
 
+    # optional: a new grid waits after a jump in mentions of the coin, see gridtrader/trader/attention.py
+    attention_coin = ""  # coin slug, like bitcoin; empty switches the check off
+    attention_ratio = 2.0  # jump: this many times the daily mentions of the days before
+    attention_min_mentions = 20  # and at least this many mentions on one of the two latest dates
+
     # variables
     avg_price = 0.0  # current average price for the position  持仓的均价
     step_price = 0.0  # price step between two grid 网格的间隔
     trade_times = 0  # trade times
 
-    parameters = ["upper_price", "bottom_price", "grid_number", "order_volume", "invest_coin", "max_open_orders"]
+    parameters = ["upper_price", "bottom_price", "grid_number", "order_volume", "invest_coin", "max_open_orders",
+                  "attention_coin", "attention_ratio", "attention_min_mentions"]
 
     variables = ["avg_price", "step_price", "trade_times"]
 
@@ -56,6 +63,7 @@ class SpotGridStrategy(CtaTemplate):
         self.contract_data: Optional[ContractData] = None
 
         self.pos_calculator = GridPositionCalculator()
+        self.attention_guard = AttentionGuard()
         self.count_timer = 0
         self.cancel_order_timer = 0
 
@@ -199,6 +207,12 @@ class SpotGridStrategy(CtaTemplate):
             self.step_price = float(floor_to(step_price, self.contract_data.pricetick))
 
             mid_count = round((float(self.tick.bid_price_1) - self.bottom_price) / self.step_price)
+
+            # only a brand new grid waits, resting orders and their replacements are not touched
+            if self.trading and not self.long_orders_dict and not self.short_orders_dict \
+                    and self.attention_guard.should_wait(self.attention_coin, self.attention_ratio,
+                                                         self.attention_min_mentions, self.write_log):
+                return
 
             if len(self.long_orders_dict.keys()) == 0:
 
