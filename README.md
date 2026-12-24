@@ -174,6 +174,41 @@ If you have a lot of strategies to start in batch, you can click Init
 All Strategies and Start All Strategies.
 
 
+# Wait with a new grid after a jump in coin mentions (optional)
+
+A grid works best when the price moves inside a range. When people start to
+write much more about a coin, you may want to wait before placing a new grid.
+All three strategies can check this with the daily mention counts of the
+[AssetFeed API](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=binance_grid_trader). It is off by default.
+
+1. Set your AssetFeed API key in the `ASSETFEED_API_KEY` environment
+   variable before you start the trader.
+2. Fill in the strategy parameters:
+   - `attention_coin`: the coin slug, like `bitcoin`. Empty means no check. Text
+     that is not a slug is not used, and the log says so.
+   - `attention_ratio`: default 2.0. A jump means that one of the two latest
+     dates that arrived has at least this many times the average of the days
+     before them.
+   - `attention_min_mentions`: default 20. Quieter days are never a jump.
+
+The check asks for 7 days and compares the two latest dates with the 5 days
+before them. The counts can arrive late, the latest date may be the day before
+yesterday, so the check reacts with a delay. The log shows the latest date it
+used.
+
+While those dates show a jump the strategy places no orders and writes the
+reason to the log. It asks again every hour, and newer data may take a couple
+of days or more to clear the jump. This applies only when the strategy has no
+grid orders at all, including after a restart or after it cancelled all of
+them, so a position you already hold gets no new orders during that time
+either. Orders that are already on the exchange are never cancelled by this
+check. If the request fails, the strategy logs why and trades as usual, and the
+next new grid asks again once a minute has passed.
+
+Mention counts show that a coin is talked about, not which way the price will
+go.
+
+
 # using script
 If want to run the code in Linux system or just don't want to use the
 UI, you can use the script. If you want to trade in spot market,
